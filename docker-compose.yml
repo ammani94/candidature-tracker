@@ -1,0 +1,60 @@
+services:
+  candidature_tracker_backend:
+    platform: linux/amd64
+    user: "1000:1000"
+    build:
+      context: ./backend
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://postgres:postgres@candidature_tracker_db:5432/candidature_tracker
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    networks:
+      - app-network
+    depends_on:
+      candidature_tracker_db:
+        condition: service_healthy
+
+  candidature_tracker_frontend:
+    build: ./app
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./app:/app
+      - /app/node_modules
+    networks:
+      - app-network
+    environment:
+      - NODE_ENV=development
+      - HOST=0.0.0.0
+      - BACKEND_URL=http://candidature_tracker_backend:3001
+
+  candidature_tracker_db:
+    image: postgres:16-alpine
+    platform: linux/amd64
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=candidature_tracker
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+
+networks:
+  app-network:
+    driver: bridge
